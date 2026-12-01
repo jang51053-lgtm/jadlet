@@ -50,7 +50,7 @@
   .bcard { background: rgba(255,255,255,.08); border-radius: 14px; overflow: hidden; position: relative; transition: transform .15s, background .15s; }
   .bcard:hover { background: rgba(255,255,255,.14); transform: translateY(-2px); }
   .bcard .open { display: block; width: 100%; text-align: left; }
-  .bcard .thumb { height: 108px; display: grid; place-items: center; font-size: 34px; background-size: cover; background-position: center; }
+  .bcard .thumb { height: 108px; display: grid; place-items: center; font-size: 34px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
   .bcard .info { padding: 12px 14px 14px; }
   .bcard .bt { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bcard .bd { font-size: 12px; color: var(--text-dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
@@ -748,6 +748,16 @@ const boardIndex = {
     if ((await fs.getDoc(ref)).exists()) throw new Error('같은 주소의 보드가 이미 있어요');
     const { posts, ...meta } = data;
     await fs.setDoc(ref, clean(meta));
+  },
+  /* postCount 가 아직 기록되지 않은(예전에 만든) 보드는 서버에서 개수만 집계해 온다 */
+  async counts(ids) {
+    const { fs, db } = await this.open();
+    const out = {};
+    await Promise.all(ids.map(async (id) => {
+      try { out[id] = (await fs.getCountFromServer(fs.collection(fs.doc(db, 'boards', id), 'posts'))).data().count; }
+      catch { /* 집계를 못 가져오면 표시를 생략 */ }
+    }));
+    return out;
   },
   async rename(id, title) {
     const { fs, db } = await this.open();
@@ -1932,7 +1942,14 @@ function setStatus(kind, text) {
 const goBoard = (id) => { location.search = '?b=' + encodeURIComponent(id); };
 $('#homeBtn').addEventListener('click', () => { location.search = ''; });
 
-let boards = [];
+let boards = [], counts = {};
+/* postCount 가 없는 보드만 한 번 집계해서 채운다 */
+async function fillCounts() {
+  const need = boards.filter((b) => b.postCount == null && counts[b.id] == null).map((b) => b.id);
+  if (!need.length) return;
+  Object.assign(counts, await boardIndex.counts(need));
+  renderDash();
+}
 function renderDash() {
   const grid = $('#dashGrid');
   grid.innerHTML = '';
@@ -1947,8 +1964,8 @@ function renderDash() {
           <div class="bt">${esc(b.title || b.id)}</div>
           <div class="bd">${esc(b.settings?.desc || '')}</div>
           <div class="bm">
-            <span class="tag">${b.postCount ?? 0}개</span>
-            <span>${b.updatedAt ? timeAgo(b.updatedAt) + ' 전' : ''}</span>
+            <span class="tag">${(b.postCount ?? counts[b.id]) != null ? (b.postCount ?? counts[b.id]) + '개' : '…'}</span>
+            <span>${b.updatedAt || b.createdAt ? timeAgo(b.updatedAt || b.createdAt) + ' 전' : ''}</span>
             ${b.adminHash ? `<span class="lock">🔒${mineAdmin ? ' 내 보드' : ''}</span>` : ''}
           </div>
         </div>
@@ -2010,9 +2027,9 @@ $('#dashNew').addEventListener('click', newBoard);
     }
     setStatus('wait', '연결 중…');
     try {
-      boards = await boardIndex.watch((list) => { boards = list; renderDash(); });
+      boards = await boardIndex.watch((list) => { boards = list; renderDash(); fillCounts(); });
       setStatus('live', '● 실시간');
-      renderDash();
+      renderDash(); fillCounts();
     } catch (e) {
       console.error(e);
       setStatus('off', '● 연결 실패');
