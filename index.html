@@ -34,7 +34,36 @@
 
   /* ---------- Top bar ---------- */
   .topbar { position: fixed; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 20; }
-  .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; opacity: .9; }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; opacity: .9; padding: 2px 6px; border-radius: 8px; }
+  button.logo:hover { background: var(--chip); opacity: 1; }
+
+  /* ---------- 보드 목록(대시보드) ---------- */
+  body.dash-mode .topbar, body.dash-mode .board-header, body.dash-mode .board,
+  body.dash-mode .fab, body.dash-mode .mini-bar { display: none !important; }
+  .dash { position: fixed; inset: 0; z-index: 15; overflow: auto; padding: 0 0 60px; display: none; }
+  body.dash-mode .dash { display: block; }
+  .dash-top { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; gap: 12px; flex-wrap: wrap; }
+  .dash-head { padding: 10px 28px 20px; }
+  .dash-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+  .dash-head p { color: var(--text-dim); font-size: 14px; margin-top: 6px; }
+  .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 18px; padding: 0 28px; max-width: 1240px; }
+  .bcard { background: rgba(255,255,255,.08); border-radius: 14px; overflow: hidden; position: relative; transition: transform .15s, background .15s; }
+  .bcard:hover { background: rgba(255,255,255,.14); transform: translateY(-2px); }
+  .bcard .open { display: block; width: 100%; text-align: left; }
+  .bcard .thumb { height: 108px; display: grid; place-items: center; font-size: 34px; background-size: cover; background-position: center; }
+  .bcard .info { padding: 12px 14px 14px; }
+  .bcard .bt { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bcard .bd { font-size: 12px; color: var(--text-dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
+  .bcard .bm { font-size: 11px; color: var(--text-dim); margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bcard .tag { background: rgba(255,255,255,.14); border-radius: 8px; padding: 1px 6px; }
+  .bcard .lock { color: #ffd166; }
+  .bcard .bmenu { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center; opacity: 0; }
+  .bcard:hover .bmenu, .bcard:focus-within .bmenu { opacity: 1; }
+  .bcard .bmenu:hover { background: rgba(0,0,0,.72); }
+  .bnew { border: 2px dashed rgba(255,255,255,.3); border-radius: 14px; min-height: 186px; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--text-dim); font-weight: 700; font-size: 14px; }
+  .bnew:hover { border-color: var(--yellow); color: var(--yellow); background: rgba(255,255,255,.05); }
+  .bnew svg { width: 26px; height: 26px; }
+  .dash-empty { padding: 50px 28px; text-align: center; color: var(--text-dim); line-height: 1.7; grid-column: 1 / -1; }
   .status { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: var(--chip); color: var(--text-dim); white-space: nowrap; }
   .status.live { color: #7CFC9B; } .status.off { color: #ffb4a2; } .status:empty { display: none; }
   .status.admin { background: rgba(255,232,61,.2); color: var(--yellow); }
@@ -374,6 +403,7 @@
   .toast.show { opacity: 1; transform: translateX(-50%); }
 
   @media (max-width: 900px) {
+    .dash-top, .dash-head, .dash-grid { padding-left: 16px; padding-right: 16px; }
     .board-header { left: 24px; right: 24px; max-width: none; }
     .board { padding: 12px 20px 100px; }
     .sections { justify-content: flex-start; }
@@ -397,7 +427,7 @@
 
 <!-- ===== Top bar ===== -->
 <header class="topbar">
-  <div style="display:flex;align-items:center;gap:10px"><div class="logo">Jadlet</div><span class="status" id="status"></span><span class="status admin" id="roleChip"></span></div>
+  <div style="display:flex;align-items:center;gap:10px"><button class="logo" id="homeBtn" title="보드 목록">Jadlet</button><span class="status" id="status"></span><span class="status admin" id="roleChip"></span></div>
   <div class="topbar-right">
     <label class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -499,6 +529,19 @@
   <div class="slide-nav"><button id="slidePrev">‹ 이전</button><span id="slideCounter"></span><button id="slideNext">다음 ›</button></div>
 </div>
 
+<!-- ===== 보드 목록(대시보드) ===== -->
+<div class="dash" id="dash">
+  <div class="dash-top">
+    <div style="display:flex;align-items:center;gap:10px"><div class="logo">Jadlet</div><span class="status" id="dashStatus"></span></div>
+    <button class="chip" id="dashNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 새 보드</button>
+  </div>
+  <div class="dash-head">
+    <h1>내 보드</h1>
+    <p id="dashSub">수업마다 보드를 하나씩 만들어 링크를 나눠주세요.</p>
+  </div>
+  <div class="dash-grid" id="dashGrid"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>/* qrcode-generator 1.4.4 (MIT, Kazuhiko Arase) */
@@ -521,7 +564,11 @@ const FIREBASE_CONFIG = {
   appId: "1:577095439891:web:60c6998c0734718d3891e6",
 };
 const FB_VER = '10.14.1';
-const BOARD_ID = (new URLSearchParams(location.search).get('b') || 'main').replace(/[^\w-]/g, '').slice(0, 40) || 'main';
+const QS = new URLSearchParams(location.search);
+const slugify = (s) => String(s || '').replace(/[^\w가-힣-]/g, '').slice(0, 40);
+/* ?b= 가 아예 없으면 보드 목록(대시보드) 화면 */
+const DASH_MODE = !QS.has('b');
+const BOARD_ID = DASH_MODE ? 'main' : (slugify(QS.get('b')) || 'main');
 const INLINE_LIMIT = 900 * 1024;      // Firestore 문서 1MB 제한 → 인라인 첨부 상한
 const clean = (o) => JSON.parse(JSON.stringify(o));  // undefined 제거 (Firestore가 거부함)
 
@@ -675,7 +722,52 @@ class FirebaseStore {
   }
 }
 
-const USE_LOCAL = !FIREBASE_CONFIG || new URLSearchParams(location.search).has('local');
+/* ---------------- 보드 목록 (대시보드 전용) ---------------- */
+const boardIndex = {
+  async open() {
+    if (this.fs) return this;
+    const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+    const [{ initializeApp }, fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]);
+    this.fs = fs; this.db = fs.getFirestore(initializeApp(FIREBASE_CONFIG));
+    return this;
+  },
+  async watch(onList) {
+    const { fs, db } = await this.open();
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; reject(new Error('연결 시간 초과')); } }, 12000);
+      fs.onSnapshot(fs.collection(db, 'boards'), (s) => {
+        const list = s.docs.map((d) => { const { posts, ...b } = d.data(); return { id: d.id, ...b }; });
+        if (!done) { done = true; clearTimeout(t); resolve(list); } else onList(list);
+      }, (e) => { if (!done) { done = true; clearTimeout(t); reject(e); } else toast('목록 연결이 끊겼어요: ' + e.code); });
+    });
+  },
+  async create(id, data) {
+    const { fs, db } = await this.open();
+    const ref = fs.doc(db, 'boards', id);
+    if ((await fs.getDoc(ref)).exists()) throw new Error('같은 주소의 보드가 이미 있어요');
+    const { posts, ...meta } = data;
+    await fs.setDoc(ref, clean(meta));
+  },
+  async rename(id, title) {
+    const { fs, db } = await this.open();
+    await fs.updateDoc(fs.doc(db, 'boards', id), { title, updatedAt: Date.now() });
+  },
+  /* 하위 posts 를 먼저 지우고 보드 문서 삭제 (클라이언트에는 재귀 삭제가 없음) */
+  async remove(id) {
+    const { fs, db } = await this.open();
+    const ref = fs.doc(db, 'boards', id);
+    const posts = await fs.getDocs(fs.collection(ref, 'posts'));
+    for (let i = 0; i < posts.docs.length; i += 400) {
+      const batch = fs.writeBatch(db);
+      posts.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    await fs.deleteDoc(ref);
+  },
+};
+
+const USE_LOCAL = !FIREBASE_CONFIG || QS.has('local');
 let store = USE_LOCAL ? new LocalStore('jadlet-v1') : new FirebaseStore(FIREBASE_CONFIG, BOARD_ID);
 
 /* 내 브라우저에만 저장되는 개인 정보: 이름, 내가 누른 반응/투표 */
@@ -759,6 +851,8 @@ let state = defaultState();
 let searchQuery = '';
 
 async function persist() {
+  state.updatedAt = Date.now();          // 보드 목록 화면에서 "수정 N분 전" / 개수 표시용
+  state.postCount = state.posts.length;
   const r = await store.save(state);
   if (r === 'quota') toast('브라우저 저장 용량(약 5MB)을 초과했어요 — 큰 파일을 줄여주세요');
   else if (r === 'disabled' && !persist.warned) { persist.warned = true; toast('이 환경에서는 저장이 꺼져 있어요 — 새로고침하면 사라져요'); }
@@ -1829,9 +1923,105 @@ function migrate(s) {
   return s;
 }
 function setStatus(kind, text) {
-  const el = $('#status'); el.className = 'status ' + kind; el.textContent = text;
+  ['#status', '#dashStatus'].forEach((s) => { const el = $(s); if (el) { el.className = 'status ' + kind; el.textContent = text; } });
 }
+
+/* =====================================================================
+ *  보드 목록 화면 (?b= 없이 열었을 때)
+ * ===================================================================== */
+const goBoard = (id) => { location.search = '?b=' + encodeURIComponent(id); };
+$('#homeBtn').addEventListener('click', () => { location.search = ''; });
+
+let boards = [];
+function renderDash() {
+  const grid = $('#dashGrid');
+  grid.innerHTML = '';
+  [...boards].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach((b) => {
+    const mineAdmin = b.adminHash && me.admin[b.id] === b.adminHash;
+    const card = document.createElement('div');
+    card.className = 'bcard';
+    card.innerHTML = `
+      <button class="open">
+        <div class="thumb" style="background:${b.bgImage ? `url(${esc(b.bgImage)})` : esc(b.bg || BG_COLORS[0])}">${esc(b.settings?.icon || '')}</div>
+        <div class="info">
+          <div class="bt">${esc(b.title || b.id)}</div>
+          <div class="bd">${esc(b.settings?.desc || '')}</div>
+          <div class="bm">
+            <span class="tag">${b.postCount ?? 0}개</span>
+            <span>${b.updatedAt ? timeAgo(b.updatedAt) + ' 전' : ''}</span>
+            ${b.adminHash ? `<span class="lock">🔒${mineAdmin ? ' 내 보드' : ''}</span>` : ''}
+          </div>
+        </div>
+      </button>
+      <button class="bmenu" title="메뉴">${I.dots}</button>`;
+    card.querySelector('.open').addEventListener('click', () => goBoard(b.id));
+    card.querySelector('.bmenu').addEventListener('click', (e) => openMenu(e, [
+      { label: '열기', action: () => goBoard(b.id) },
+      { label: '링크 복사', action: () => copyText(`${location.origin}${location.pathname}?b=${encodeURIComponent(b.id)}`, '보드 링크를 복사했어요') },
+      '-',
+      { label: '이름 변경', action: async () => {
+        if (b.adminHash && !mineAdmin) return toast('이 보드의 관리자 PIN으로 먼저 로그인해주세요');
+        const v = prompt('보드 이름', b.title || ''); if (v === null) return;
+        try { await boardIndex.rename(b.id, v.trim() || b.title); toast('바꿨어요'); }
+        catch (err) { toast('변경 실패: ' + (err.code || err.message)); }
+      } },
+      { label: '보드 삭제', danger: true, action: async () => {
+        if (b.adminHash && !mineAdmin) return toast('이 보드의 관리자 PIN으로 먼저 로그인해주세요');
+        if (!confirm(`"${b.title || b.id}" 보드와 게시물 ${b.postCount ?? 0}개를 모두 삭제할까요?\n되돌릴 수 없어요.`)) return;
+        try { await boardIndex.remove(b.id); toast('삭제했어요'); }
+        catch (err) { toast('삭제 실패: ' + (err.code || err.message)); }
+      } },
+    ]));
+    grid.appendChild(card);
+  });
+
+  const add = document.createElement('button');
+  add.className = 'bnew';
+  add.innerHTML = `${I.plus}<span>새 보드 만들기</span>`;
+  add.addEventListener('click', newBoard);
+  grid.appendChild(add);
+  $('#dashSub').textContent = boards.length
+    ? `보드 ${boards.length}개 · 카드를 눌러 들어가고, ⋮ 에서 링크를 복사하세요.`
+    : '아직 보드가 없어요. 새 보드를 만들어 시작하세요.';
+}
+
+async function newBoard() {
+  const title = (prompt('새 보드 이름 (예: 3반 과학 탐구)') || '').trim();
+  if (!title) return;
+  let id = slugify(title.replace(/\s+/g, '-')) || 'board-' + uid().slice(0, 6);
+  if (boards.some((x) => x.id === id)) id += '-' + uid().slice(0, 4);
+  const s = defaultState();
+  s.id = id; s.title = title; s.postCount = 0; s.updatedAt = Date.now();
+  s.bg = BG_COLORS[boards.length % BG_COLORS.length];
+  try { await boardIndex.create(id, s); goBoard(id); }
+  catch (e) { toast('만들지 못했어요: ' + (e.code || e.message)); }
+}
+$('#dashNew').addEventListener('click', newBoard);
+
 (async () => {
+  /* --- 보드 목록 모드 --- */
+  if (DASH_MODE) {
+    document.body.classList.add('dash-mode');
+    applyDesign();
+    if (USE_LOCAL) {
+      setStatus('off', '● 로컬');
+      $('#dashGrid').innerHTML = '<div class="dash-empty">로컬 모드에서는 보드 목록을 쓸 수 없어요.<br>주소에서 <b>?local=1</b> 을 빼고 열어주세요.</div>';
+      return;
+    }
+    setStatus('wait', '연결 중…');
+    try {
+      boards = await boardIndex.watch((list) => { boards = list; renderDash(); });
+      setStatus('live', '● 실시간');
+      renderDash();
+    } catch (e) {
+      console.error(e);
+      setStatus('off', '● 연결 실패');
+      $('#dashGrid').innerHTML = `<div class="dash-empty">보드 목록을 불러오지 못했어요 (${esc(e.code || e.message)}).<br>Firestore 규칙에서 <b>boards</b> 읽기가 허용되어 있는지 확인해주세요.</div>`;
+    }
+    return;
+  }
+
+  /* --- 보드 모드 --- */
   let saved = null;
   if (store.realtime) {
     setStatus('wait', '연결 중…');
@@ -1852,7 +2042,7 @@ function setStatus(kind, text) {
     saved = await store.init();
   }
   if (saved) { state = migrate(saved); store.remember(state); }
-  else if (store.realtime) { state.id = BOARD_ID; await persist(); }   // 보드 문서 생성
+  else if (store.realtime) { state.id = BOARD_ID; state.title = BOARD_ID === 'main' ? state.title : BOARD_ID; await persist(); }
   render(); fitBoardTop(); backupSoon();
   if (store.realtime && !state.adminHash) setTimeout(() => toast('공유 전에 오른쪽 위 🐯 → 관리자 PIN을 설정하세요'), 1500);
   setInterval(renderMeta, 30000);
