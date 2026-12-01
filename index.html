@@ -51,7 +51,7 @@
   .bcard:hover { background: rgba(255,255,255,.14); transform: translateY(-2px); }
   .bcard .open { display: block; width: 100%; text-align: left; }
   .bcard .thumb { height: 108px; display: grid; place-items: center; font-size: 34px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-  .bcard .info { padding: 12px 14px 14px; }
+  .bcard .binfo { padding: 12px 14px 14px; }
   .bcard .bt { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bcard .bd { font-size: 12px; color: var(--text-dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
   .bcard .bm { font-size: 11px; color: var(--text-dim); margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -1960,7 +1960,7 @@ function renderDash() {
     card.innerHTML = `
       <button class="open">
         <div class="thumb" style="background:${b.bgImage ? `url(${esc(b.bgImage)})` : esc(b.bg || BG_COLORS[0])}">${esc(b.settings?.icon || '')}</div>
-        <div class="info">
+        <div class="binfo">
           <div class="bt">${esc(b.title || b.id)}</div>
           <div class="bd">${esc(b.settings?.desc || '')}</div>
           <div class="bm">
