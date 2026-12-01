@@ -1,0 +1,95 @@
+rules_version = '2';
+
+// =====================================================================
+//  Jadlet — Firestore 보안 규칙
+// =====================================================================
+//  적용 순서 (순서가 중요합니다)
+//   1) Firebase 콘솔 → Authentication → Sign-in method → "익명" 사용 설정
+//      ※ 이걸 먼저 켜지 않고 규칙만 올리면 아무도 글을 못 씁니다.
+//   2) 접속자들이 페이지를 한 번씩 새로 고쳐 익명 로그인을 받게 합니다.
+//   3) Firebase 콘솔 → Firestore Database → 규칙 탭에 아래 내용을 붙여넣고 [게시]
+//
+//  이 규칙이 실제로 막아주는 것
+//   - 로그인 없는 외부 스크립트/봇의 쓰기 (REST로 직접 긁어 쓰는 것)
+//   - 남이 쓴 글의 수정·삭제 (반응·댓글·투표는 허용)
+//   - 남의 이름으로 글 올리기 (작성자 표시 위조)
+//   - 보드 설정·섹션 변경과 보드 삭제 (관리자 PIN을 설정한 기기만)
+//   - 과도하게 큰 글, 보드 밖의 엉뚱한 경로에 쓰기
+//
+//  이 규칙으로도 막지 못하는 것 (정직하게)
+//   - 익명 로그인은 누구나 받을 수 있으므로 "같은 반 학생"을 구분하지는 못합니다.
+//   - 관리자 PIN을 설정하기 전의 보드는 누구나 설정을 바꿀 수 있습니다.
+//     → 공유하기 전에 🐯 메뉴에서 PIN을 먼저 설정하세요.
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // 보드 관리자 목록(익명 로그인 uid). 비어 있으면 아직 주인이 없는 보드로 보고 허용한다.
+    // (규칙 적용 전에 만들어진 보드가 통째로 잠겨버리지 않도록)
+    function admins(board) { return board.get('admins', []); }
+    function boardAdmin(board) {
+      return admins(board).size() == 0 || request.auth.uid in admins(board);
+    }
+    function boardOf(boardId) {
+      return get(/databases/$(database)/documents/boards/$(boardId)).data;
+    }
+
+    // 글 크기 제한 — 스팸이나 과대 문서를 막는다
+    function validPost(d) {
+      return d.get('title', '').size() <= 200
+             && d.get('body', '').size() <= 5000
+             && d.get('author', '').size() <= 40
+             && d.get('comments', []).size() <= 300;
+    }
+
+    // 이 글이 내 글인가. auth 필드가 없는 예전 글은 예전처럼 허용한다.
+    function myPost(d) {
+      return d.get('auth', '') == '' || d.get('auth', '') == request.auth.uid;
+    }
+
+    match /boards/{boardId} {
+      // 링크를 아는 사람은 누구나 볼 수 있음
+      allow read: if true;
+
+      allow create: if signedIn()
+                    && request.resource.data.get('title', '').size() <= 100
+                    && admins(request.resource.data).size() <= 10;
+
+      // 보드 제목·섹션·설정 변경은 관리자만.
+      // 단, 글이 바뀔 때 함께 갱신되는 표시용 필드는 참가자도 쓸 수 있어야 한다.
+      allow update: if signedIn() && (
+                      boardAdmin(resource.data)
+                      || request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['updatedAt', 'postCount'])
+                    );
+
+      allow delete: if signedIn() && boardAdmin(resource.data);
+
+      match /posts/{postId} {
+        allow read: if true;
+
+        // 작성자 표시를 위조할 수 없게, auth 필드는 반드시 본인 uid
+        allow create: if signedIn()
+                      && validPost(request.resource.data)
+                      && request.resource.data.get('auth', '') == request.auth.uid;
+
+        allow update: if signedIn() && validPost(request.resource.data) && (
+                        myPost(resource.data)
+                        || boardAdmin(boardOf(boardId))
+                        // 남의 글에는 반응·댓글·설문 투표만
+                        // (설문 결과가 attachment 안에 들어 있어 attachment 를 포함)
+                        || request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['likes', 'up', 'down', 'reactions', 'comments', 'attachment'])
+                      );
+
+        allow delete: if signedIn() && (myPost(resource.data) || boardAdmin(boardOf(boardId)));
+      }
+    }
+
+    // boards 밖의 경로는 전부 차단
+    match /{document=**} { allow read, write: if false; }
+  }
+}

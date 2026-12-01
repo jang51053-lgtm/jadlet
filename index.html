@@ -597,12 +597,26 @@ class LocalStore {
   async uploadFile(dataUrl) { return dataUrl; }
 }
 
+/* 익명 로그인으로 받은 Firebase uid — 보안 규칙이 작성자를 확인하는 데 쓰인다.
+   me.uid(브라우저 임의 id)는 그대로 두고, 규칙용 식별자만 따로 들고 간다. */
+let authUid = null, authOff = false;
+
 class FirebaseStore {
   constructor(cfg, boardId) { this.cfg = cfg; this.boardId = boardId; this.realtime = true; this.lastMeta = null; this.lastPosts = new Map(); this.board = null; this.posts = []; }
   async init(onChange) {
     const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
     const [{ initializeApp }, fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]);
     this.fs = fs; this.app = initializeApp(this.cfg); this.db = fs.getFirestore(this.app);
+    /* 익명 로그인 — 보안 규칙이 "로그인한 사람만 쓰기"를 확인할 수 있게 한다.
+       콘솔에서 익명 로그인을 켜지 않았으면 그냥 건너뛴다(기존처럼 동작). */
+    try {
+      const auth = await import(base + 'firebase-auth.js');
+      const cred = await auth.signInAnonymously(auth.getAuth(this.app));
+      authUid = cred.user.uid;
+    } catch (e) {
+      console.warn('익명 로그인 건너뜀:', e.code || e.message);
+      if (e.code === 'auth/operation-not-allowed') authOff = true;
+    }
     this.boardRef = fs.doc(this.db, 'boards', this.boardId);
     this.postsRef = fs.collection(this.boardRef, 'posts');
     import(base + 'firebase-storage.js').then((st) => {
@@ -1456,7 +1470,7 @@ async function submitPost() {
   } else {
     const inSec = state.posts.filter((p) => p.sectionId === selectedSection);
     const ords = inSec.map((x) => x.order || 0);
-    const post = { id: uid(), uid: me.uid, sectionId: selectedSection, title, body, color: selectedColor, attachment, author, likes: 0, comments: [], reactions: {}, createdAt: Date.now(), order: state.newPos === 'top' ? (ords.length ? Math.min(...ords) - 1 : 0) : (ords.length ? Math.max(...ords) + 1 : 0) };
+    const post = { id: uid(), uid: me.uid, auth: authUid || '', sectionId: selectedSection, title, body, color: selectedColor, attachment, author, likes: 0, comments: [], reactions: {}, createdAt: Date.now(), order: state.newPos === 'top' ? (ords.length ? Math.min(...ords) - 1 : 0) : (ords.length ? Math.max(...ords) + 1 : 0) };
     if (state.settings.moderation === 'manual') post.approved = false;
     state.posts.push(post);
     if (post.approved === false) toast('콘텐츠 검토가 수동이라 승인 대기 상태로 게시됐어요');
@@ -1908,7 +1922,10 @@ $('#avatarBtn').addEventListener('click', (e) => {
     const a = prompt('관리자 PIN을 정하세요 (4자리 이상, 참가자에게 알려주지 마세요)'); if (a === null) return;
     if (a.trim().length < 4) return toast('4자리 이상으로 정해주세요');
     if (prompt('한 번 더 입력하세요') !== a) return toast('PIN이 서로 달라요');
-    const h = await pinHash(a.trim()); state.adminHash = h; me.admin[BOARD_ID] = h; saveMe(); persist(); render();
+    const h = await pinHash(a.trim()); state.adminHash = h; me.admin[BOARD_ID] = h; saveMe();
+    /* 이 기기를 보드 관리자로 등록 — 보안 규칙이 설정 변경·보드 삭제를 이 목록으로 막는다 */
+    if (authUid && !(state.admins || []).includes(authUid)) state.admins = [...(state.admins || []), authUid];
+    persist(); render();
     toast('관리자 PIN을 설정했어요 — 이제 참가자는 보드 설정을 바꿀 수 없어요');
   };
   const login = async () => {
